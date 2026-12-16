@@ -1,14 +1,14 @@
-//! This is the main source code for YAMM (Yet Another Mod Manager). 
-//! 
-//! YAMM reads YAML files and downloads 
-//! 
-use serde::{Deserialize, Serialize};
-use tokio::io::AsyncWriteExt;
-use std::result::Result;
-use std::fmt;
-use std::error;
-use tokio::fs;
+//! This is the main source code for YAMM (Yet Another Mod Manager).
+//!
+//! YAMM reads YAML files and downloads
+//!
 use futures::future;
+use serde::{Deserialize, Serialize};
+use std::error;
+use std::fmt;
+use std::result::Result;
+use tokio::fs;
+use tokio::io::AsyncWriteExt;
 
 #[derive(Debug, Clone)]
 struct InvalidSourceError;
@@ -25,19 +25,23 @@ impl error::Error for InvalidSourceError {}
 #[derive(Debug, Serialize, Deserialize, Clone)]
 struct Mod {
     id: String,
-    source: String
+    source: String,
 }
 
 #[derive(Serialize, Deserialize)]
 struct Config {
     mod_loader: String,
     version: String,
-    mods: Vec<Mod>
+    mods: Vec<Mod>,
 }
 
 impl fmt::Display for Config {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{{ {}, {}, {:?} }}", self.mod_loader, self.version, self.mods)
+        write!(
+            f,
+            "{{ {}, {}, {:?} }}",
+            self.mod_loader, self.version, self.mods
+        )
     }
 }
 
@@ -46,7 +50,7 @@ impl fmt::Display for Config {
 struct ModFile {
     url: String,
     filename: String,
-    primary: bool
+    primary: bool,
 }
 
 impl fmt::Display for ModFile {
@@ -55,7 +59,7 @@ impl fmt::Display for ModFile {
     }
 }
 
-/// Represents a specific Mod version 
+/// Represents a specific Mod version
 #[derive(Debug, Deserialize)]
 struct ModVersion {
     id: String,
@@ -66,31 +70,39 @@ struct ModVersion {
     files: Vec<ModFile>,
 }
 
-
 /// Pulls a specific ModVersion from the source specified in mod
-async fn pull_mod(mod_: &Mod, target_version: &str) -> Result<Option<ModVersion>, Box<dyn error::Error>> {
+async fn pull_mod(
+    mod_: &Mod,
+    target_version: &str,
+) -> Result<Option<ModVersion>, Box<dyn error::Error>> {
     if mod_.source != "modrinth" {
         return Result::Err(InvalidSourceError.into());
     }
-    let resp: Vec<ModVersion> = reqwest::get(format!("https://api.modrinth.com/v2/project/{}/version", mod_.id))
-        .await?
-        .json()
-        .await?;
-    let matching_version = resp.into_iter().find(|v| {
-        v.game_versions.iter().any(|ver| ver == target_version)
-    });
+    let resp: Vec<ModVersion> = reqwest::get(format!(
+        "https://api.modrinth.com/v2/project/{}/version",
+        mod_.id
+    ))
+    .await?
+    .json()
+    .await?;
+    let matching_version = resp
+        .into_iter()
+        .find(|v| v.game_versions.iter().any(|ver| ver == target_version));
     Result::Ok(matching_version)
 }
 
 /// Pulls a specific ModFile from the given source and downloads it. Returns relevant path.
-async fn pull_mod_file(mod_: &Mod, target_version: &str) -> Result<Option<String>, Box<dyn error::Error>> {
+async fn pull_mod_file(
+    mod_: &Mod,
+    target_version: &str,
+) -> Result<Option<String>, Box<dyn error::Error>> {
     if let Ok(Some(version)) = pull_mod(mod_, target_version).await {
         let download_file = version
             .files
             .iter()
             .find(|f| f.primary)
             .or_else(|| version.files.first());
-        
+
         return Ok(download_file.map(|f| f.url.clone()));
     }
 
@@ -98,18 +110,20 @@ async fn pull_mod_file(mod_: &Mod, target_version: &str) -> Result<Option<String
 }
 
 fn load_yaml(file_path: &str) -> Result<Config, String> {
-    let content = std::fs::read_to_string(file_path)
-        .map_err(|e| format!("Failed to read YAML: {}", e))?;
+    let content =
+        std::fs::read_to_string(file_path).map_err(|e| format!("Failed to read YAML: {}", e))?;
 
-    let config: Config = yaml_serde::from_str(&content)
-        .map_err(|e| format!("Invalid YAML format: {}", e))?;
-
-    println!("config bro: {}", config);
+    let config: Config =
+        yaml_serde::from_str(&content).map_err(|e| format!("Invalid YAML format: {}", e))?;
 
     Ok(config)
 }
 
-async fn download_from_url(url: &str, output_dir: &str, filename: &str) -> Result<(), Box<dyn error::Error>> {
+async fn download_from_url(
+    url: &str,
+    output_dir: &str,
+    filename: &str,
+) -> Result<(), Box<dyn error::Error>> {
     let _ = fs::create_dir_all(output_dir).await?;
 
     let dest_path = std::path::Path::new(output_dir).join(filename);
@@ -152,12 +166,14 @@ async fn pull_and_save_mod(
     .await?;
 
     let matched_version = versions
-    .into_iter()
-    .find(|v| {
-        v.game_versions.iter().any(|ver| ver == target_version) &&
-        v.loaders.iter().any(|loader| loader.to_lowercase() == target_platform)
-    })
-    .ok_or(format!("No matching version found for {id}"))?;
+        .into_iter()
+        .find(|v| {
+            v.game_versions.iter().any(|ver| ver == target_version)
+                && v.loaders
+                    .iter()
+                    .any(|loader| loader.to_lowercase() == target_platform)
+        })
+        .ok_or(format!("No matching version found for {id}"))?;
 
     let mod_file = matched_version
         .files
@@ -171,35 +187,40 @@ async fn pull_and_save_mod(
     Result::Ok(())
 }
 
-#[tokio::main]
-async fn main() {
-    println!("YAMM Test");
+fn get_default_config() -> Config {
     let mut mods: Vec<Mod> = vec![];
-    mods.push(Mod{
+    mods.push(Mod {
         id: String::from("fabric-api"),
-        source: String::from("modrinth")
+        source: String::from("modrinth"),
     });
-    mods.push(Mod{
+    mods.push(Mod {
         id: String::from("sodium"),
-        source: String::from("modrinth")
+        source: String::from("modrinth"),
     });
-    let config: Config = Config {
+    Config {
         mod_loader: String::from("fabric"),
         version: String::from("26.2"),
-        mods: mods
-    };
+        mods: mods,
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    let config: Config = get_default_config();
 
     let new_config: Config = match load_yaml("./src/test.yaml") {
         Ok(c) => c,
-        Err(_) => Config {..config}
+        Err(_) => Config { ..config },
     };
 
-    let config_str = yaml_serde::to_string(&new_config);
-    match config_str {
-        Result::Ok(s) => println!("{}", s),
-        Result::Err(_) => println!("failed")
-    };
-
-    let _ = future::try_join_all(new_config.mods.iter().map(|mod_| pull_and_save_mod(&mod_, &new_config.version, &new_config.mod_loader, "./output_dir"))).await.unwrap();
-
+    let _ = future::try_join_all(new_config.mods.iter().map(|mod_| {
+        pull_and_save_mod(
+            &mod_,
+            &new_config.version,
+            &new_config.mod_loader,
+            "./output_dir",
+        )
+    }))
+    .await
+    .unwrap();
 }
