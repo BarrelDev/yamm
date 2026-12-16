@@ -1,3 +1,7 @@
+/// main.rs
+///
+/// This is the main source code for YAMM (Yet Another Mod Manager). 
+/// 
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt;
 use std::result::Result;
@@ -17,6 +21,7 @@ impl fmt::Display for InvalidSourceError {
 
 impl error::Error for InvalidSourceError {}
 
+// @brief Represents a general Mod
 #[derive(Debug, Serialize, Deserialize, Clone)]
 struct Mod {
     id: String,
@@ -36,6 +41,7 @@ impl fmt::Display for Config {
     }
 }
 
+/// Represents a specific Mod file
 #[derive(Debug, Deserialize)]
 struct ModFile {
     url: String,
@@ -49,6 +55,7 @@ impl fmt::Display for ModFile {
     }
 }
 
+/// Represents a specific Mod version 
 #[derive(Debug, Deserialize)]
 struct ModVersion {
     id: String,
@@ -59,6 +66,8 @@ struct ModVersion {
     files: Vec<ModFile>,
 }
 
+
+/// Pulls a specific ModVersion from the source specified in mod
 async fn pull_mod(mod_: &Mod, target_version: &str) -> Result<Option<ModVersion>, Box<dyn error::Error>> {
     if mod_.source != "modrinth" {
         return Result::Err(InvalidSourceError.into());
@@ -73,6 +82,7 @@ async fn pull_mod(mod_: &Mod, target_version: &str) -> Result<Option<ModVersion>
     Result::Ok(matching_version)
 }
 
+/// Pulls a specific ModFile from the given source and downloads it. Returns relevant path.
 async fn pull_mod_file(mod_: &Mod, target_version: &str) -> Result<Option<String>, Box<dyn error::Error>> {
     if let Ok(Some(version)) = pull_mod(mod_, target_version).await {
         let download_file = version
@@ -120,6 +130,7 @@ async fn download_from_url(url: &str, output_dir: &str, filename: &str) -> Resul
     Result::Ok(())
 }
 
+/// Pulls and Saves mods from provided sources.
 async fn pull_and_save_mod(
     mod_: &Mod,
     target_version: &str,
@@ -197,11 +208,6 @@ async fn main() {
         Result::Ok(s) => println!("{}", s),
         Result::Err(_) => println!("failed")
     };
-
-    // match pull_and_save_mod(&new_config.mods[0], &new_config.version, "./output_dir").await {
-    //     Result::Ok(_) => println!("downloaded Successfully"),
-    //     _ => println!("failed")
-    // }
 
     let _ = future::try_join_all(new_config.mods.iter().map(|mod_| pull_and_save_mod(&mod_, &new_config.version, &new_config.mod_loader, "./output_dir"))).await.unwrap();
 

@@ -1,2 +1,4 @@
 /target
 output_dir/
+output.txt
+Cargo.lock
