@@ -1,7 +1,7 @@
-/// main.rs
-///
-/// This is the main source code for YAMM (Yet Another Mod Manager). 
-/// 
+//! This is the main source code for YAMM (Yet Another Mod Manager). 
+//! 
+//! YAMM reads YAML files and downloads 
+//! 
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt;
 use std::result::Result;
@@ -21,7 +21,7 @@ impl fmt::Display for InvalidSourceError {
 
 impl error::Error for InvalidSourceError {}
 
-// @brief Represents a general Mod
+/// Represents a general Mod
 #[derive(Debug, Serialize, Deserialize, Clone)]
 struct Mod {
     id: String,
@@ -141,9 +141,11 @@ async fn pull_and_save_mod(
         return Err("Invalid Source".into());
     }
 
+    let id: String = mod_.id.clone();
+
     let versions: Vec<ModVersion> = reqwest::get(format!(
         "https://api.modrinth.com/v2/project/{}/version",
-        mod_.id
+        id
     ))
     .await?
     .json()
@@ -155,7 +157,7 @@ async fn pull_and_save_mod(
         v.game_versions.iter().any(|ver| ver == target_version) &&
         v.loaders.iter().any(|loader| loader.to_lowercase() == target_platform)
     })
-    .ok_or("No matching version found")?;
+    .ok_or(format!("No matching version found for {id}"))?;
 
     let mod_file = matched_version
         .files
@@ -177,11 +179,6 @@ async fn main() {
         id: String::from("fabric-api"),
         source: String::from("modrinth")
     });
-
-    if let Ok(Some(url)) = pull_mod_file(&mods[0], "26.2").await {
-        println!("download url for mod: {url}");
-    }
-    
     mods.push(Mod{
         id: String::from("sodium"),
         source: String::from("modrinth")
@@ -190,12 +187,6 @@ async fn main() {
         mod_loader: String::from("fabric"),
         version: String::from("26.2"),
         mods: mods
-    };
-
-    let config_str = yaml_serde::to_string(&config);
-    match config_str {
-        Result::Ok(s) => println!("{}", s),
-        Result::Err(_) => println!("failed")
     };
 
     let new_config: Config = match load_yaml("./src/test.yaml") {
