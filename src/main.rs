@@ -208,14 +208,23 @@ fn get_default_config() -> Config {
 #[tokio::main]
 async fn main() {
     let args: Vec<String> = env::args().collect();
-    if args.len() != 3 {
-        println!("Tool requires two arguments.");
+
+    #[cfg(unix)]
+    let default_out = format!("{}/.minecraft/mods/", std::env::var("HOME").expect("No HOME dir"));
+    #[cfg(windows)]
+    let default_out = format!("{}\\.minecraft\\mods\\", std::env::var("APPDATA").expect("No APPDATA dir"));
+
+    if args.len() <= 1 {
+        println!("Tool requires at least input argument.");
         return
     }
 
     let input = &args[1];
-    let output = &args[2];
-
+    let output = match args.len() {
+        2 => &default_out,
+        _ => &args[2]
+    };
+    
     let config: Config = get_default_config();
 
     let new_config: Config = match load_yaml(input) {
