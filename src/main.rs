@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::error;
 use std::fmt;
 use std::result::Result;
+use std::env;
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
 
@@ -206,11 +207,23 @@ fn get_default_config() -> Config {
 
 #[tokio::main]
 async fn main() {
+    let args: Vec<String> = env::args().collect();
+    if args.len() != 3 {
+        println!("Tool requires two arguments.");
+        return
+    }
+
+    let input = &args[1];
+    let output = &args[2];
+
     let config: Config = get_default_config();
 
-    let new_config: Config = match load_yaml("./src/test.yaml") {
+    let new_config: Config = match load_yaml(input) {
         Ok(c) => c,
-        Err(_) => Config { ..config },
+        Err(_) => {
+            println!("Unable to read config, using default.");
+            Config { ..config }
+        },
     };
 
     let _ = future::try_join_all(new_config.mods.iter().map(|mod_| {
@@ -218,7 +231,7 @@ async fn main() {
             &mod_,
             &new_config.version,
             &new_config.mod_loader,
-            "./output_dir",
+            output,
         )
     }))
     .await
