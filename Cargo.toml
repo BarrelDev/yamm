@@ -11,3 +11,4 @@ description = "Yet Another Mod Manager"
 "reqwest" = { version = "0.13", features = ["json"] }
 "tokio" = { version = "1", features = ["full"] }
 "futures" = "0.3.34"
+regex = "1.13.2"

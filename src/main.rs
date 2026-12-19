@@ -10,6 +10,7 @@ use std::result::Result;
 use std::env;
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
+use regex::Regex;
 
 #[derive(Debug, Clone)]
 struct InvalidSourceError;
@@ -203,6 +204,12 @@ fn get_default_config() -> Config {
         version: String::from("26.2"),
         mods: mods,
     }
+}
+
+// stub function until i can figure out this problem.
+fn find_existing(output_dir: &str, mod_: &Mod) -> Option<String> {
+    let re = Regex::new(r"-[0-9]").unwrap();
+    None
 }
 
 #[tokio::main]
