@@ -167,15 +167,17 @@ async fn pull_and_save_mod(
     .json()
     .await?;
 
-    let matched_version = versions
+    let matched_version = match versions
         .into_iter()
         .find(|v| {
             v.game_versions.iter().any(|ver| ver == target_version)
                 && v.loaders
                     .iter()
                     .any(|loader| loader.to_lowercase() == target_platform)
-        })
-        .ok_or(format!("No matching version found for {id}"))?;
+        }) {
+            Some(v) => v,
+            None => {println!("No matching version found for {id}"); return Result::Ok(())}
+        };
 
     let mod_file = matched_version
         .files
@@ -184,6 +186,7 @@ async fn pull_and_save_mod(
         .or_else(|| matched_version.files.first())
         .ok_or("No files available for this version.")?;
 
+    let _ = find_existing(output_dir, mod_);
     download_from_url(&mod_file.url, output_dir, &mod_file.filename).await?;
 
     Result::Ok(())
