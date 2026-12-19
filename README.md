@@ -19,3 +19,11 @@ mods:
     source: <insert mod source> 
   ...<insert other entries here>
 ```
+
+## CLI Usage
+
+As of now this tool only exists as a simple Rust script. You need rustup on your machine to set up the crate.
+```
+cargo run <YAML file> <output-dir>
+```
+`output-dir` is an optional parameter. Without specifying it, the tool will default to the `.minecraft/mods` folder on your machine.
