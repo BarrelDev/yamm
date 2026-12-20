@@ -186,7 +186,7 @@ async fn pull_and_save_mod(
         .or_else(|| matched_version.files.first())
         .ok_or("No files available for this version.")?;
 
-    let _ = find_existing(output_dir, mod_);
+    let _ = find_existing(output_dir, mod_file);
     download_from_url(&mod_file.url, output_dir, &mod_file.filename).await?;
 
     Result::Ok(())
@@ -210,8 +210,20 @@ fn get_default_config() -> Config {
 }
 
 // stub function until i can figure out this problem.
-fn find_existing(output_dir: &str, mod_: &Mod) -> Option<String> {
-    let re = Regex::new(r"-[0-9]").unwrap();
+fn find_existing(output_dir: &str, modfile: &ModFile) -> Option<String> {
+    let re: Regex = Regex::new(r"\s+-\d+").unwrap();
+    let file_path: &String = &modfile.filename;
+
+    let res = for entry in std::fs::read_dir(output_dir).ok()? {
+        let entry = entry.ok()?;
+        let path = entry.path();
+
+        if path.is_file() {
+            let filename = path.file_name().expect("bro what");
+            let matches = re.find(filename.to_str().expect("brooooo")).unwrap();
+            println!("{}", matches.as_str());
+        }
+    };
     None
 }
 
