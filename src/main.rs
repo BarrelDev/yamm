@@ -187,11 +187,11 @@ async fn pull_and_save_mod(
         .or_else(|| matched_version.files.first())
         .ok_or("No files available for this version.")?;
 
+    download_from_url(&mod_file.url, output_dir, &mod_file.filename).await?;
     match find_existing(output_dir, mod_file) {
-        Some(s) => delete_file(&s).await.unwrap_or(()),
+        Some(s) => delete_file(output_dir, &s).await.unwrap_or(()),
         None => (),
     };
-    download_from_url(&mod_file.url, output_dir, &mod_file.filename).await?;
 
     Result::Ok(())
 }
@@ -225,15 +225,18 @@ fn find_existing(output_dir: &str, modfile: &ModFile) -> Option<String> {
         let path = entry.path();
 
         if path.is_file() {
-            let filename = path.file_name().expect("bro what");
-            let matches = match re.find(filename.to_str().expect("brooooo")) {
+            let filename = path.file_name().expect("bro what").to_str().expect("brooooo");
+            if filename == file_path {
+                return None
+            }
+            let matches = match re.find(filename) {
                 Some(m) => m,
                 None => continue,
             };
             if file_path.len() >= matches.as_str().len() {
                 let trunc_file_path = &file_path[..matches.as_str().len() - 3];
                 if *trunc_file_path == matches.as_str()[..matches.as_str().len() - 3] {
-                    return Some(filename.to_str().expect("brooo").to_owned());
+                    return Some(filename.to_owned());
                 }
             }
         }
@@ -243,8 +246,9 @@ fn find_existing(output_dir: &str, modfile: &ModFile) -> Option<String> {
     None
 }
 
-async fn delete_file(file_path: &str) -> std::io::Result<()> {
-    fs::remove_file(file_path).await.unwrap_or(());
+async fn delete_file(output_dir: &str, file_path: &str) -> std::io::Result<()> {
+    println!("deleting: {}/{}",output_dir, file_path);
+    fs::remove_file(format!("{}/{}",output_dir, file_path)).await.unwrap_or(());
     Ok(())
 }
 
