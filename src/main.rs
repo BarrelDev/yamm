@@ -188,7 +188,7 @@ async fn pull_and_save_mod(
         .ok_or("No files available for this version.")?;
 
     match find_existing(output_dir, mod_file) {
-        Some(s) => println!("found existing {}", s),
+        Some(s) => delete_file(&s).await.unwrap_or(()),
         None => (),
     };
     download_from_url(&mod_file.url, output_dir, &mod_file.filename).await?;
@@ -213,7 +213,6 @@ fn get_default_config() -> Config {
     }
 }
 
-// stub function until i can figure out this problem.
 fn find_existing(output_dir: &str, modfile: &ModFile) -> Option<String> {
     let re: Regex = match Regex::new(r"^.+-[0-9]") {
         Ok(v) => v,
@@ -242,6 +241,11 @@ fn find_existing(output_dir: &str, modfile: &ModFile) -> Option<String> {
 
     // In case we find nothing
     None
+}
+
+async fn delete_file(file_path: &str) -> std::io::Result<()> {
+    fs::remove_file(file_path).await.unwrap_or(());
+    Ok(())
 }
 
 #[tokio::main]
