@@ -3,14 +3,14 @@
 //! YAMM reads YAML files and downloads
 //!
 use futures::future;
+use regex::Regex;
 use serde::{Deserialize, Serialize};
+use std::env;
 use std::error;
 use std::fmt;
 use std::result::Result;
-use std::env;
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
-use regex::Regex;
 
 #[derive(Debug, Clone)]
 struct InvalidSourceError;
@@ -167,17 +167,18 @@ async fn pull_and_save_mod(
     .json()
     .await?;
 
-    let matched_version = match versions
-        .into_iter()
-        .find(|v| {
-            v.game_versions.iter().any(|ver| ver == target_version)
-                && v.loaders
-                    .iter()
-                    .any(|loader| loader.to_lowercase() == target_platform)
-        }) {
-            Some(v) => v,
-            None => {println!("No matching version found for {id}"); return Result::Ok(())}
-        };
+    let matched_version = match versions.into_iter().find(|v| {
+        v.game_versions.iter().any(|ver| ver == target_version)
+            && v.loaders
+                .iter()
+                .any(|loader| loader.to_lowercase() == target_platform)
+    }) {
+        Some(v) => v,
+        None => {
+            println!("No matching version found for {id}");
+            return Result::Ok(());
+        }
+    };
 
     let mod_file = matched_version
         .files
@@ -186,7 +187,10 @@ async fn pull_and_save_mod(
         .or_else(|| matched_version.files.first())
         .ok_or("No files available for this version.")?;
 
-    let _ = find_existing(output_dir, mod_file);
+    match find_existing(output_dir, mod_file) {
+        Some(s) => println!("found existing {}", s),
+        None => (),
+    };
     download_from_url(&mod_file.url, output_dir, &mod_file.filename).await?;
 
     Result::Ok(())
@@ -211,19 +215,32 @@ fn get_default_config() -> Config {
 
 // stub function until i can figure out this problem.
 fn find_existing(output_dir: &str, modfile: &ModFile) -> Option<String> {
-    let re: Regex = Regex::new(r"\s+-\d+").unwrap();
+    let re: Regex = match Regex::new(r"^.+-[0-9]") {
+        Ok(v) => v,
+        _ => return None,
+    };
     let file_path: &String = &modfile.filename;
 
-    let res = for entry in std::fs::read_dir(output_dir).ok()? {
+    for entry in std::fs::read_dir(output_dir).ok()? {
         let entry = entry.ok()?;
         let path = entry.path();
 
         if path.is_file() {
             let filename = path.file_name().expect("bro what");
-            let matches = re.find(filename.to_str().expect("brooooo")).unwrap();
-            println!("{}", matches.as_str());
+            let matches = match re.find(filename.to_str().expect("brooooo")) {
+                Some(m) => m,
+                None => continue,
+            };
+            if file_path.len() >= matches.as_str().len() {
+                let trunc_file_path = &file_path[..matches.as_str().len() - 3];
+                if *trunc_file_path == matches.as_str()[..matches.as_str().len() - 3] {
+                    return Some(filename.to_str().expect("brooo").to_owned());
+                }
+            }
         }
-    };
+    }
+
+    // In case we find nothing
     None
 }
 
@@ -232,21 +249,27 @@ async fn main() {
     let args: Vec<String> = env::args().collect();
 
     #[cfg(unix)]
-    let default_out = format!("{}/.minecraft/mods/", std::env::var("HOME").expect("No HOME dir"));
+    let default_out = format!(
+        "{}/.minecraft/mods/",
+        std::env::var("HOME").expect("No HOME dir")
+    );
     #[cfg(windows)]
-    let default_out = format!("{}\\.minecraft\\mods\\", std::env::var("APPDATA").expect("No APPDATA dir"));
+    let default_out = format!(
+        "{}\\.minecraft\\mods\\",
+        std::env::var("APPDATA").expect("No APPDATA dir")
+    );
 
     if args.len() <= 1 {
         println!("Tool requires at least input argument.");
-        return
+        return;
     }
 
     let input = &args[1];
     let output = match args.len() {
         2 => &default_out,
-        _ => &args[2]
+        _ => &args[2],
     };
-    
+
     let config: Config = get_default_config();
 
     let new_config: Config = match load_yaml(input) {
@@ -254,17 +277,13 @@ async fn main() {
         Err(_) => {
             println!("Unable to read config, using default.");
             Config { ..config }
-        },
+        }
     };
 
-    let _ = future::try_join_all(new_config.mods.iter().map(|mod_| {
-        pull_and_save_mod(
-            &mod_,
-            &new_config.version,
-            &new_config.mod_loader,
-            output,
-        )
-    }))
-    .await
-    .unwrap();
+    let _ =
+        future::try_join_all(new_config.mods.iter().map(|mod_| {
+            pull_and_save_mod(&mod_, &new_config.version, &new_config.mod_loader, output)
+        }))
+        .await
+        .unwrap();
 }
