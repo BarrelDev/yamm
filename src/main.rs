@@ -246,9 +246,11 @@ fn find_existing(output_dir: &str, modfile: &ModFile) -> Option<String> {
     None
 }
 
-async fn delete_file(output_dir: &str, file_path: &str) -> std::io::Result<()> {
-    println!("deleting: {}/{}",output_dir, file_path);
-    fs::remove_file(format!("{}/{}",output_dir, file_path)).await.unwrap_or(());
+async fn delete_file(output_dir: &str, file_str: &str) -> std::io::Result<()> {
+    println!("deleting: {}/{}",output_dir, file_str);
+    let out_path = std::path::Path::new(output_dir);
+    let file_path = std::path::Path::new(file_str);
+    fs::remove_file(out_path.join(file_path)).await.unwrap_or(());
     Ok(())
 }
 
@@ -264,8 +266,7 @@ async fn main() {
     #[cfg(windows)]
     let default_out = format!(
         "{}\\.minecraft\\mods\\",
-        std::env::var("APPDATA").expect("No APPDATA dir")
-    );
+        std::env::var("APPDATA").expect("No APPDATA dir"));
 
     if args.len() <= 1 {
         println!("Tool requires at least input argument.");
