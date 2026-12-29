@@ -141,7 +141,7 @@ async fn download_from_url(
     let bytes = resp.bytes().await?;
     file.write_all(&bytes).await?;
 
-    println!("Successfully downloaded to: {:?}", dest_path);
+    println!("Successfully downloaded to: {}", dest_path.display());
 
     Result::Ok(())
 }
@@ -247,10 +247,11 @@ fn find_existing(output_dir: &str, modfile: &ModFile) -> Option<String> {
 }
 
 async fn delete_file(output_dir: &str, file_str: &str) -> std::io::Result<()> {
-    println!("deleting: {}/{}",output_dir, file_str);
     let out_path = std::path::Path::new(output_dir);
     let file_path = std::path::Path::new(file_str);
-    fs::remove_file(out_path.join(file_path)).await.unwrap_or(());
+    let full_path = out_path.join(file_path);
+    println!("Deleting: {}", full_path.display());
+    fs::remove_file(full_path).await.unwrap_or(());
     Ok(())
 }
 
